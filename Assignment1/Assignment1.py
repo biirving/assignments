@@ -221,16 +221,18 @@ if __name__ == '__main__':
     # This block does not run when the grader imports your functions.
 
     import matplotlib.pyplot as plt
-    data = generate_data()
-    pca_out = pca(data)
-    fig = make_plots(data, pca_out)
+    # data = generate_data()
+    # pca_out = pca(data)
+    # fig = make_plots(data, pca_out)
 
-    plt.show()
+    # plt.show()
 
+    # data2 = generate_data(mean=[-132, 32], covariance=[[1, -10], [-1, 1]])
+    # pca_out = pca(data2)
+    # fig = make_plots(data2, pca_out)
 
-
-    data2 = generate_data(mean=[-132, 32], covariance=[[1, -10], [-1, 1]])
-    pca_out = pca(data2)
-    fig = make_plots(data2, pca_out)
+    data3 = generate_data(mean=[10, -3], covariance=[[5,4],[4,5]])
+    pca_out = pca(data3)
+    print(pca['eigenvalues'])
 
     plt.show()
