@@ -55,6 +55,26 @@ def plot(X, y):
 
 
 
+def plot_training(times, loss_array, history, train_size, path):
+    """Training curves for the report: loss on the left, validation metrics on the right."""
+    epoch_ends = np.arange(1, len(history['val_loss']) + 1) * train_size
+    fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4))
+    left.plot(times, loss_array, color='lightgray', label='train, per batch')
+    left.plot(epoch_ends, history['train_loss'], marker='o', label='train, epoch mean')
+    left.plot(epoch_ends, history['val_loss'], marker='o', label='validation')
+    left.set_yscale('log')
+    left.set_xlabel('training nuclei seen')
+    left.set_ylabel('cross-entropy loss')
+    left.legend()
+    right.plot(epoch_ends, history['val_accuracy'], marker='o', label='validation accuracy')
+    right.plot(epoch_ends, history['val_macro_f1'], marker='o', label='validation macro-F1')
+    right.set_xlabel('training nuclei seen')
+    right.legend()
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
 def main():
     n_components = int(sys.argv[1]) if len(sys.argv) > 1 else 31
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 0
@@ -77,13 +97,17 @@ def main():
     train_loader = dataLoader(X_train, y_train, batch_size=train_batch_size, n_classes=n_components, random_state=seed)
     val_loader = dataLoader(X_val, y_val, batch_size=val_batch_size, n_classes=n_components, shuffle=False)
 
-    epochs = 5
+    # upper limit; training stops earlier once validation macro-F1 has not improved for `patience` epochs
+    epochs = 50
+    patience = 5
 
     loss_array = []
     time_step = 0
     times = []
     best_macro_f1 = -1.0
     best_layers = None
+    best_epoch = 0
+    history = {'train_loss': [], 'val_loss': [], 'val_accuracy': [], 'val_macro_f1': []}
     pbar = tqdm(total=len(X_train), desc='Training prog')
 
     for epoch in range(epochs):
@@ -116,14 +140,24 @@ def main():
         macro_f1 = f1_score(val_true, val_pred, average='macro')
         tqdm.write(f"epoch {epoch + 1}: train loss {train_loss:.4f}, val loss {val_loss:.4f}, "
                    f"val accuracy {accuracy:.4f}, val macro-F1 {macro_f1:.4f}")
+        history['train_loss'].append(train_loss)
+        history['val_loss'].append(val_loss)
+        history['val_accuracy'].append(accuracy)
+        history['val_macro_f1'].append(macro_f1)
         # keep the weights of the best epoch so far, judged on validation macro-F1
         if macro_f1 > best_macro_f1:
             best_macro_f1 = macro_f1
+            best_epoch = epoch + 1
             best_layers = {k: v.clone() for k, v in model.layers.items()}
+        elif epoch + 1 - best_epoch >= patience:
+            tqdm.write(f"no improvement in {patience} epochs, stopping")
+            break
 
     model.layers = best_layers
     np.savez(PROCESSED_DIR / f"nn_seed{seed}.npz", **{k: v.cpu().numpy() for k, v in best_layers.items()})
-    print(f"best validation macro-F1 {best_macro_f1:.4f}, weights saved")
+    np.savez(PROCESSED_DIR / f"nn_history_seed{seed}.npz", best_epoch=best_epoch, **history)
+    plot_training(times, loss_array, history, len(X_train), Path(__file__).parent / f"fig_nn_training_seed{seed}.png")
+    print(f"best validation macro-F1 {best_macro_f1:.4f} at epoch {best_epoch}, weights saved")
 
 
 
