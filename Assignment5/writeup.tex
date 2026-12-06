@@ -1,0 +1,177 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlist{itemsep=0.2em, topsep=0.3em}
+
+\title{CSE 242 Assignment 5: Latent Structure and Cell Types in the Human Brain Cell Atlas}
+\author{Benjamin Irving}
+\date{}
+
+\begin{document}
+\maketitle
+
+% =====================================================================
+\section*{Part 1: Project Proposal and Data Understanding}
+% =====================================================================
+
+\subsection*{1.1 Research question}
+
+The Human Brain Cell Atlas groups about 3.4 million brain nuclei into 31 ``superclusters''
+(broad cell types) based on gene expression. The labels came out of the authors' own
+clustering pipeline, and thus no separate measurement to determine the ground truth. 
+
+My question: \textbf{do the components of a Gaussian mixture model fit on gene expression
+line up with the atlas superclusters, and are the nuclei a neural network misclassifies the
+same nuclei the GMM is unsure about? If the neural network outperforms a GMM on this problem, can we probe latent space to figure out
+why?}
+
+Three parts to this.
+\begin{itemize}
+  \item Unsupervised: fit a GMM without labels, then compare components to superclusters.
+        Which superclusters come out as their own component, and which get merged or split?
+  \item Supervised: train a network to predict the supercluster. Then check if its errors sit
+        in nuclei with spread-out GMM responsibilities, or in particular components.
+  \item Unsupervised: train a linear probe on the latent space of our neural network to identify interesting properties.
+\end{itemize}
+
+One supercluster is worth watching. The authors named it ``Splatter'' because its neurons
+did not form a tidy group. If the GMM and the network both struggle there, that says the
+difficulty is in the data and not in one model.
+
+\subsection*{1.2 Dataset description}
+
+\textbf{Source: } Human Brain Cell Atlas v1.0, from Siletti et al., ``Transcriptomic diversity
+of cell types across the adult human brain'', Science 2023 (doi:10.1126/science.add7046).
+I downloaded it from CZ CELLxGENE Discover (collection
+\texttt{283d65eb-dd53-496d-adb7-7570c7caa443}) on 2026-11-30. The collection has the same
+nuclei in three partitions. I use the 105 per-dissection files, which hold every nucleus once. All donors are labeled
+``normal'' (no disease).
+
+\textbf{What one observation is:} One cell nucleus from postmortem adult human brain tissue,
+sequenced with single-nucleus RNA-seq (10x Chromium 3' v3). Each nucleus comes from one
+dissection (a small anatomical region) of one donor. In laymans terms: there are a bunch of RNA molecules
+which serve different functions within each nuclei. Each row is a nuclei, and each column for each nuclei
+is how many of one of the identified molecules were present for that sampled nuclei.
+
+\textbf{Features:} Raw UMI counts for 58{,}232 genes per nucleus. A count is how many RNA
+molecules of that gene were captured in that nucleus. The matrix is sparse: 92\% of entries are zero. There are also per-nucleus metadata columns:
+donor, 10x sample, dissection, brain region, total UMIs, number of genes detected, fraction
+mitochondrial, fraction unspliced.
+
+\textbf{Target:} \texttt{supercluster\_term}, 31 classes. The atlas also has finer labels
+(461 clusters, 3{,}313 subclusters) that I do not predict.
+
+\textbf{Size:} 3{,}369{,}219 nuclei by 58{,}232 genes, about 38 GB on disk as sparse counts.
+
+\textbf{Missing values:} None in the metadata columns I use. The zeros in the count matrix
+are a different thing. Some are genes that are truly off in that cell. Many are dropout,
+where the RNA was there but was not captured. The two cannot be told apart per entry.
+
+\textbf{Class imbalance:} Strong. The largest class is 100 times the smallest.
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Supercluster & Nuclei & Share \\
+\midrule
+Oligodendrocyte & 490{,}246 & 14.6\% \\
+Upper-layer intratelencephalic & 455{,}006 & 13.5\% \\
+Splatter & 291{,}833 & 8.7\% \\
+Deep-layer intratelencephalic & 228{,}467 & 6.8\% \\
+CGE interneuron & 227{,}671 & 6.8\% \\
+\dots & & \\
+Choroid plexus & 7{,}689 & 0.23\% \\
+Ependymal & 5{,}882 & 0.17\% \\
+Committed oligodendrocyte precursor & 4{,}720 & 0.14\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The top 6 classes are 57\% of the data and the bottom 11 are each under 1\%. So accuracy alone
+would hide what happens on rare types.
+
+\textbf{Concerns for interpretation:}
+\begin{itemize}
+  \item Labels are not independent of the features. The superclusters were defined by
+        clustering this same expression data. So a classifier scoring well shows the labels
+        are learnable from expression, not that they are biologically correct. Thus, if the premise is wrong
+        (i.e ther are missing RNA molecules not measured that are extremely important for function)
+        then the clustering could miss important distinctions, particularly in edge cases and outliers. 
+  \item Few donors. Four donors, and three of them supply 98.5\% of the nuclei (1.29M, 1.04M and
+        0.98M). The fourth has 51{,}071. Three are male (ages 29, 42, 50), one female (60).
+        Any pattern could be specific to these people, with the obvious consequences of hidden correlations.
+  \item Batch effects. Nuclei from the same 10x sample share technical noise. A random split
+        by nucleus would put the same batch in train and test.
+  \item Sampling. Nuclei per region reflects how much was dissected and sequenced, not real
+        cell proportions in the brain. So class frequencies here are not population
+        frequencies.
+  \item Measurement. Nuclear RNA only, with dropout. Sequencing depth varies a lot between
+        nuclei (median 13{,}256 UMIs, 1st to 99th percentile 1{,}378 to 84{,}796), which is why I normalize per nucleus.
+  \item Privacy. Donors are deidentified and the data is public. I only use expression counts
+        and do not try to infer anything about individual donors.
+\end{itemize}
+
+\subsection*{1.3 Experimental plan}
+
+\textbf{Split:} I split by 10x sample, not by nucleus. There are 606 samples, each from one donor and
+one brain region, with about 5{,}600 nuclei each. Samples are assigned 70/15/15 to
+train/validation/test at random within each of the 10 brain regions, with a fixed seed. That
+gives 425/90/91 samples, roughly 2.34M/0.53M/0.50M nuclei. All nuclei from a sample go to the
+same split, so the test set is batches the models never saw. All 31 superclusters show up in
+all three splits, but the rarest ones have only a few hundred test nuclei, so their
+per-class numbers will be noisy. I do not hold out a whole donor: with three main donors
+that leaves too little to train and validate on.
+The test set is used once, at the end.
+
+\textbf{Preprocessing:} Everything is fit on the training set only, then applied to
+validation and test.
+\begin{enumerate}
+  \item Normalize each nucleus to 10{,}000 total counts, then $\log(1+x)$. This uses only the
+        nucleus itself, so no leakage.
+  \item Keep the 2{,}000 most variable genes, chosen on training nuclei.
+  \item Standardize each gene with training mean and standard deviation.
+  \item PCA to 50 components, fit on training nuclei.
+\end{enumerate}
+The GMM and the network both use the 50 PCA features. 58{,}232 raw genes is too many for a
+GMM covariance, and using the same representation for both makes the comparison in Part 4
+direct. The labels are never used in preprocessing.
+
+\textbf{Metrics:}
+\begin{itemize}
+  \item Classification: macro-F1 as the main metric because of the imbalance. Also accuracy,
+        per-class recall and the confusion matrix.
+  \item GMM: held-out log likelihood on the validation set and BIC to compare numbers of
+        components. Adjusted Rand index and normalized mutual information against the
+        superclusters, computed after fitting.
+\end{itemize}
+
+\textbf{What can influence model selection:} Training data fits parameters. Validation data
+picks hyperparameters: number of GMM components, covariance type, network width, learning
+rate, regularization, early stopping. Supercluster labels are not used to fit or select the
+GMM. Test data and test labels influence nothing.
+
+\textbf{Comparisons needed:}
+\begin{itemize}
+  \item Baselines: majority class and multinomial logistic regression on the same 50 features.
+        If logistic regression is already near perfect, the network has nothing to add and I
+        should say so.
+  \item From-scratch network with one hidden layer.
+  \item Network variants: hidden width, class-weighted loss for the rare types, and GMM
+        responsibilities added as input features.
+  \item Link to Part 2: network error rate by GMM component and by entropy of the GMM
+        responsibilities. Compared against the network's own confidence, to see if the GMM
+        adds information the network does not already have.
+  \item Several random seeds for anything with random initialization, reporting mean and
+        standard deviation.
+  \item Linear probe, trained on our neural network. How can we interpret performance?
+\end{itemize}
+
+\end{document}
