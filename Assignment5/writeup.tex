@@ -5,7 +5,11 @@
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{enumitem}
+\usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
+
+% visible marker for results that still have to be filled in
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
 
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.6em}
@@ -173,5 +177,160 @@ GMM. Test data and test labels influence nothing.
         standard deviation.
   \item Linear probe, trained on our neural network. How can we interpret performance?
 \end{itemize}
+
+% =====================================================================
+\section*{Part 2: Latent Structure with EM and Gaussian Mixture Models}
+% =====================================================================
+
+\subsection*{2.1 EM implementation}
+
+I implemented a Gaussian mixture model with EM. The code is the \texttt{GaussianMixtureEM}
+class in \texttt{Assignment5\_starter.py}. No library GMM is called. PyTorch is used only as a GPU array
+library, because one E-step over 2.34M training nuclei is a few large matrix products.
+
+\textbf{Model:} $K$ components, each with a mixing weight $\pi_k$, a mean $\mu_k \in
+\mathbb{R}^{50}$ and a diagonal covariance $\operatorname{diag}(\sigma_k^2)$, $\sigma_k^2 \in
+\mathbb{R}^{50}$.
+
+\textbf{Covariance choice:} Diagonal. The inputs are PCA scores, so they are uncorrelated over
+the whole training set. A full covariance would need 1{,}275 parameters per component instead
+of 50, and a $50 \times 50$ solve per component per iteration. With a diagonal covariance the
+E-step is three matrix products and costs $O(nKd)$. The price is that correlations inside one
+component cannot be modeled: PCA removes them globally, not within each cell type. Spherical
+would be cheaper still, but the PCA features have very different variances by construction, so
+one variance per component is too crude.
+
+\textbf{Initialization:} Means are $K$ distinct training nuclei chosen at random. Every
+component starts with the per-feature variance of the whole training set. Mixing weights
+start at $1/K$.
+
+\textbf{E-step:} Responsibilities
+\[
+  r_{ik} = \frac{\pi_k \, \mathcal{N}(x_i ; \mu_k, \sigma_k^2)}
+                {\sum_j \pi_j \, \mathcal{N}(x_i ; \mu_j, \sigma_j^2)} ,
+\]
+computed in log space. The same pass gives the mean log-likelihood per nucleus,
+\[
+  \bar{\ell} = \frac{1}{n}\sum_i \log \sum_k \pi_k \, \mathcal{N}(x_i ; \mu_k, \sigma_k^2) .
+\]
+
+\textbf{M-step:} With $n_k = \sum_i r_{ik}$,
+\[
+  \pi_k = \frac{n_k}{n}, \qquad
+  \mu_k = \frac{1}{n_k} \sum_i r_{ik} \, x_i, \qquad
+  \sigma_k^2 = \frac{1}{n_k} \sum_i r_{ik} \, x_i^2 \; - \; \mu_k^2 .
+\]
+
+\textbf{Stopping:} EM stops when the mean log-likelihood improves by less than $10^{-5}$
+between iterations, or after 300 iterations.
+
+\textbf{Numerical safeguards:}
+\begin{itemize}
+  \item Log-sum-exp in the E-step. In 50 dimensions the densities underflow to zero if
+        computed directly.
+  \item 64-bit floats. The squared distance is computed in expanded form
+        ($x^2 - 2x\mu + \mu^2$), which subtracts large numbers that nearly cancel.
+  \item A floor of $10^{-6}$ added to every variance, so a component cannot collapse onto a
+        single point.
+  \item $10^{-10}$ added to $n_k$, so an empty component does not divide by zero.
+\end{itemize}
+
+\subsection*{2.2 Model selection and diagnostics}
+
+I fit the GMM for $K \in \{5, 10, 20, 31, 50, 75, 100\}$, with three random initializations
+each (21 fits, \texttt{run\_gmm\_sweep.py}). Three diagnostics, shown in
+Figure~\ref{fig:gmm-sweep}:
+\begin{itemize}
+  \item held-out log-likelihood: mean log-likelihood per nucleus on the validation set;
+  \item BIC on the training set, $-2\,n\,\bar{\ell} + p \log n$, with
+        $p = 2Kd + (K - 1)$ free parameters;
+  \item stability across initialization: the spread between the three seeds.
+\end{itemize}
+The figure also shows the adjusted Rand index against the superclusters. That is computed
+after fitting and is not used to choose $K$.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\textwidth]{fig_gmm_sweep.png}
+  \caption{GMM sweep over the number of components, three seeds each. Left: validation mean
+  log-likelihood. Middle: BIC on the training set. Right: adjusted Rand index against the
+  atlas superclusters on the validation set, computed after fitting.}
+  \label{fig:gmm-sweep}
+\end{figure}
+
+The values below are read off the figure and are approximate.
+\todo{replace with the exact means and standard deviations from gmm\_sweep.npz}
+
+\textbf{Held-out log-likelihood} rises at every step, from between $-94$ and $-85$ at $K = 5$
+to about $-68$ at $K = 31$ and about $-61$ at $K = 100$. The gains shrink: about 26 nats from
+5 to 31 components, about 7 more from 31 to 100. It has not peaked, so the validation set
+gives no sign of overfitting even at $K = 100$.
+
+\textbf{BIC} falls at every step as well, from about $4.0$--$4.4 \times 10^8$ at $K = 5$ to
+about $2.85 \times 10^8$ at $K = 100$, with no minimum in the range. This is expected at this
+sample size. With $n \approx 2.34$M, the penalty at $K = 100$ is
+$10{,}099 \times \log n \approx 1.5 \times 10^5$, a thousand times smaller than the
+likelihood term. So BIC here is nearly the training log-likelihood and cannot stop $K$ from
+growing.
+
+\textbf{Stability:} At $K = 5$ the three seeds end in clearly different solutions (validation
+log-likelihood from $-94$ to $-85$). From $K = 31$ up they agree to within about one nat. So
+small models depend on where EM starts, and larger ones reach about the same fit from any
+start.
+
+\textbf{Is one $K$ clearly supported? No.} Both likelihood-based diagnostics keep improving
+through $K = 100$. They show diminishing returns after roughly 31 to 50 components, but no
+optimum. The data support ``more than about 30 components, with shrinking benefit after
+that'', not one number.
+
+For the rest of the report I use $K = 31$. That number is the count of superclusters, so it
+comes from the atlas and not from these diagnostics. I use it because it sits at the start of
+the flat part of both curves, the seeds agree there, and it lets each component be compared
+with one supercluster.
+
+\subsection*{2.3 Interpreting the latent structure}
+
+\textbf{Agreement with the superclusters:} The adjusted Rand index on the validation set
+peaks at $K = 20$ (about $0.60$ to $0.66$ over seeds). It is about $0.53$ to $0.57$ at
+$K = 31$ and falls to about $0.26$ at $K = 100$. So the components that fit the density best
+are not the ones that match the labels best. Adding components keeps improving the
+likelihood while agreement with the superclusters gets worse.
+
+A plausible reading: past about 20 components, EM spends the new components on splitting
+large superclusters into several pieces instead of separating the remaining small ones. The
+adjusted Rand index penalizes splits, so it drops. That the peak is below 31 also suggests
+that some superclusters are not separable as one diagonal Gaussian each. The per-supercluster
+table below is what would confirm or reject this.
+
+\textbf{Which superclusters get their own component:}
+\todo{table from run\_gmm.py at K = 31: for each supercluster, the top component and the
+share of its nuclei there. Say which are recovered cleanly, which are merged, which are
+split, and what happens to Splatter.}
+
+\textbf{How unsure the GMM is:}
+\todo{share of validation nuclei with maximum responsibility below 0.9, from run\_gmm.py,
+overall and for Splatter.}
+
+\textbf{GMM compared with K-means:} K-means gives every nucleus exactly one cluster and
+treats every cluster as a ball of the same size. The GMM differs in two ways that matter
+here.
+\begin{itemize}
+  \item Soft assignment. Each nucleus gets a responsibility for every component. A nucleus
+        halfway between two cell types gets, say, $0.5$ and $0.5$, where K-means would put
+        it in one of them with nothing to mark it as a borderline case. That uncertainty is
+        what Part 4 uses: I check whether the nuclei the network gets wrong are the ones
+        with spread-out responsibilities.
+  \item Per-component weight and variance. The superclusters differ in size by a factor of
+        100, and a tight glial population and a diffuse neuronal one do not have the same
+        spread. The GMM fits a mixing weight and 50 variances per component. K-means
+        corresponds to the special case of equal weights and one shared spherical variance,
+        with responsibilities forced to 0 or 1.
+\end{itemize}
+
+\textbf{Back to the question:} The first part of my question was whether GMM components line
+up with the superclusters. So far: partly. Agreement is well above chance (adjusted Rand
+index around $0.55$ at $K = 31$) but far from a one-to-one match, and it is best at fewer
+components than there are superclusters. Which superclusters account for the mismatch is the
+open item above.
 
 \end{document}
