@@ -203,8 +203,12 @@ class SimpleNeuralNetwork:
     def cross_entropy_loss(self, pred, true):
         return float(-torch.sum(self._to_tensor(true) * torch.log(pred + 1e-12)) / pred.shape[0])
 
-    def backward(self, X, y_true):
-        """Compute gradients by backpropagation."""
+    def backward(self, X, y_true, sample_weight=None):
+        """Compute gradients by backpropagation.
+
+        sample_weight: optional, shape (batch,). Weight of each example in the loss
+        (class-weighted loss: the weight of the example's true class).
+        """
         # Another problem: the gradients are overwritten here
         # We should be able to store multiple states before our 'step'
 
@@ -216,6 +220,9 @@ class SimpleNeuralNetwork:
         # this gets you PAST the softmax
         # Delta is dZ
         delta = (self.forward_cache['output'] - self._to_tensor(y_true)) / X.shape[0]
+        if sample_weight is not None:
+            # loss is (1/M) sum_m w_m * CE_m, so each row of dZ is scaled by its weight
+            delta = delta * self._to_tensor(sample_weight)[:, None]
         # feels strange, because different multiplications in different 
         # batches are summed
         # but batch gradient descent acts as a clip in a way,

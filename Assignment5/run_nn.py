@@ -20,6 +20,8 @@ VARIANTS = {
     'one_hidden': [100],
     # same hidden layers as base, but the input is the 50 PCs plus the GMM responsibilities
     'gmm_features': [100, 100, 50],
+    # same network as base, trained with a class-weighted loss (weights inversely proportional to class size)
+    'class_weighted': [100, 100, 50],
 }
 GMM_FILE = "gmm_k31_seed0.npz"
 
@@ -117,6 +119,11 @@ def main():
     X_train, X_val = model._to_tensor(X_train), model._to_tensor(X_val)
     y_train = torch.as_tensor(y_train, dtype=torch.long, device=model.device)
     y_val = torch.as_tensor(y_val, dtype=torch.long, device=model.device)
+    class_weights = None
+    if variant == 'class_weighted':
+        # "balanced" weights n / (n_classes * n_c) from the training split: mean weight over training nuclei is 1
+        counts = torch.bincount(y_train, minlength=n_components).to(model.dtype)
+        class_weights = len(y_train) / (n_components * counts)
     train_batch_size=1024
     val_batch_size=4096
     train_loader = dataLoader(X_train, y_train, batch_size=train_batch_size, n_classes=n_components, random_state=seed)
@@ -139,7 +146,9 @@ def main():
         for batch in train_loader:
             x, y = batch['x'], batch['y']
             pred = model.forward(x)
-            model.backward(x,y)
+            # only the gradient is weighted; the logged loss stays the plain cross-entropy so variants are comparable
+            sample_weight = None if class_weights is None else class_weights[y.argmax(dim=1)]
+            model.backward(x, y, sample_weight)
             optimizer.step()
             loss = model.cross_entropy_loss(pred, y)
             loss_array.append(loss)
