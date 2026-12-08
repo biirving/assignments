@@ -258,23 +258,44 @@ after fitting and is not used to choose $K$.
   \label{fig:gmm-sweep}
 \end{figure}
 
-The values below are read off the figure and are approximate.
-\todo{replace with the exact means and standard deviations from gmm\_sweep.npz}
+Table~\ref{tab:gmm-sweep} has the numbers. All 21 fits converged before the iteration limit.
 
-\textbf{Held-out log-likelihood} rises at every step, from between $-94$ and $-85$ at $K = 5$
-to about $-68$ at $K = 31$ and about $-61$ at $K = 100$. The gains shrink: about 26 nats from
-5 to 31 components, about 7 more from 31 to 100. It has not peaked, so the validation set
+\begin{table}[h]
+\centering
+\begin{tabular}{rrrrrr}
+\toprule
+$K$ & Val.\ log-lik. & BIC ($10^8$) & ARI & Max resp.\ $< 0.9$ & Iterations \\
+\midrule
+5   & $-89.23 \pm 3.43$ & 4.205 & $0.213 \pm 0.137$ & 2.0\%  & 26--38 \\
+10  & $-80.97 \pm 0.83$ & 3.828 & $0.499 \pm 0.101$ & 3.0\%  & 17--41 \\
+20  & $-73.12 \pm 0.63$ & 3.454 & $0.630 \pm 0.022$ & 2.3\%  & 17--48 \\
+31  & $-67.89 \pm 0.11$ & 3.204 & $0.546 \pm 0.019$ & 3.9\%  & 44--82 \\
+50  & $-64.30 \pm 0.24$ & 3.039 & $0.424 \pm 0.019$ & 6.4\%  & 59--141 \\
+75  & $-61.95 \pm 0.11$ & 2.924 & $0.312 \pm 0.009$ & 9.0\%  & 65--115 \\
+100 & $-60.65 \pm 0.07$ & 2.860 & $0.258 \pm 0.003$ & 10.7\% & 85--272 \\
+\bottomrule
+\end{tabular}
+\caption{GMM sweep, mean $\pm$ standard deviation over three seeds. Log-likelihood is the mean
+per nucleus on the validation set. BIC is on the training set. ARI and the share of nuclei
+with maximum responsibility below 0.9 are on the validation set.}
+\label{tab:gmm-sweep}
+\end{table}
+
+\textbf{Held-out log-likelihood} rises at every step, from $-89.2$ at $K = 5$ to $-67.9$ at
+$K = 31$ and $-60.7$ at $K = 100$. The gains shrink: about 21 nats from 5 to 31 components,
+about 7 more from 31 to 100. It has not peaked, so the validation set
 gives no sign of overfitting even at $K = 100$.
 
-\textbf{BIC} falls at every step as well, from about $4.0$--$4.4 \times 10^8$ at $K = 5$ to
-about $2.85 \times 10^8$ at $K = 100$, with no minimum in the range. This is expected at this
+\textbf{BIC} falls at every step as well, from $4.20 \times 10^8$ at $K = 5$ to
+$2.86 \times 10^8$ at $K = 100$, with no minimum in the range. This is expected at this
 sample size. With $n \approx 2.34$M, the penalty at $K = 100$ is
 $10{,}099 \times \log n \approx 1.5 \times 10^5$, a thousand times smaller than the
 likelihood term. So BIC here is nearly the training log-likelihood and cannot stop $K$ from
 growing.
 
 \textbf{Stability:} At $K = 5$ the three seeds end in clearly different solutions (validation
-log-likelihood from $-94$ to $-85$). From $K = 31$ up they agree to within about one nat. So
+log-likelihood from $-93.8$ to $-85.5$, standard deviation 3.4). From $K = 31$ up the standard
+deviation is at most 0.24 nats. So
 small models depend on where EM starts, and larger ones reach about the same fit from any
 start.
 
@@ -291,8 +312,8 @@ with one supercluster.
 \subsection*{2.3 Interpreting the latent structure}
 
 \textbf{Agreement with the superclusters:} The adjusted Rand index on the validation set
-peaks at $K = 20$ (about $0.60$ to $0.66$ over seeds). It is about $0.53$ to $0.57$ at
-$K = 31$ and falls to about $0.26$ at $K = 100$. So the components that fit the density best
+peaks at $K = 20$ ($0.63 \pm 0.02$ over seeds). It is $0.55 \pm 0.02$ at $K = 31$ and falls
+to $0.26$ at $K = 100$. So the components that fit the density best
 are not the ones that match the labels best. Adding components keeps improving the
 likelihood while agreement with the superclusters gets worse.
 
@@ -300,16 +321,67 @@ A plausible reading: past about 20 components, EM spends the new components on s
 large superclusters into several pieces instead of separating the remaining small ones. The
 adjusted Rand index penalizes splits, so it drops. That the peak is below 31 also suggests
 that some superclusters are not separable as one diagonal Gaussian each. The per-supercluster
-table below is what would confirm or reject this.
+breakdown below agrees with this.
 
-\textbf{Which superclusters get their own component:}
-\todo{table from run\_gmm.py at K = 31: for each supercluster, the top component and the
-share of its nuclei there. Say which are recovered cleanly, which are merged, which are
-split, and what happens to Splatter.}
+\textbf{Which superclusters get their own component:} For the $K = 31$ fit with seed 0, I
+assign each validation nucleus to its highest-responsibility component and cross-tabulate with
+the superclusters. Table~\ref{tab:gmm-components} shows examples. ``Share'' is the fraction of
+the supercluster that lands in its top component. ``Purity'' is the fraction of that component
+that is this supercluster. Three patterns:
+\begin{itemize}
+  \item Recovered cleanly. Seven superclusters have a component nearly to themselves (share
+        at least 0.89, purity at least 0.99): Midbrain-derived inhibitory, Upper rhombic lip,
+        Oligodendrocyte precursor, Microglia, Hippocampal dentate gyrus, Lower rhombic lip and
+        Choroid plexus.
+  \item Split. The large superclusters are spread over several components. Oligodendrocyte
+        has four components with at least 10\% of its nuclei each, Upper-layer
+        intratelencephalic three, and CGE interneuron, MGE interneuron, Astrocyte and
+        Deep-layer intratelencephalic two each. Nine of the 31 components are not the top
+        component of any supercluster. They are these extra pieces.
+  \item Merged. With nine components used up on splits, small superclusters have to share.
+        Vascular and Fibroblast share component 21. Bergmann glia sits inside an Astrocyte
+        component. Committed oligodendrocyte precursor has no component and is spread over
+        the Oligodendrocyte precursor and Oligodendrocyte components.
+\end{itemize}
 
-\textbf{How unsure the GMM is:}
-\todo{share of validation nuclei with maximum responsibility below 0.9, from run\_gmm.py,
-overall and for Splatter.}
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Supercluster & Val.\ nuclei & Top component & Share & Purity \\
+\midrule
+Midbrain-derived inhibitory & 18{,}275 & 5 & 0.97 & 1.00 \\
+Microglia & 13{,}511 & 30 & 0.93 & 1.00 \\
+\midrule
+Oligodendrocyte & 72{,}239 & 25 & 0.34 & 1.00 \\
+Upper-layer intratelencephalic & 72{,}409 & 22 & 0.39 & 0.99 \\
+\midrule
+Splatter & 56{,}891 & 17 & 0.90 & 0.73 \\
+Cerebellar inhibitory & 4{,}376 & 17 & 0.91 & 0.06 \\
+Eccentric medium spiny neuron & 7{,}971 & 17 & 0.73 & 0.08 \\
+Mammillary body & 649 & 17 & 0.97 & 0.01 \\
+Vascular & 1{,}642 & 21 & 0.90 & 0.38 \\
+Fibroblast & 1{,}543 & 21 & 0.95 & 0.37 \\
+\bottomrule
+\end{tabular}
+\caption{Examples from the cross-tabulation of superclusters and GMM components ($K = 31$,
+seed 0, validation set). Top: recovered cleanly. Middle: split. Bottom: merged.}
+\label{tab:gmm-components}
+\end{table}
+
+\textbf{Splatter:} I expected Splatter to be scattered over many components. It is not: 90\%
+of it is in component 17. What happens instead is that component 17 is a catch-all. Splatter
+is 73\% of it, and it also takes almost all of Cerebellar inhibitory and Mammillary body and
+most of Eccentric medium spiny neuron. So the GMM does not find Splatter hard to place, it
+uses it as the place to put small neuronal types that did not get a component.
+
+\textbf{How unsure the GMM is:} Not very. At $K = 31$ only 3.5\% of validation nuclei have a
+maximum responsibility below 0.9 (seed 0). Splatter is below that average at 2.6\%. The
+highest are Miscellaneous (14.4\%) and Hippocampal CA4 (14.2\%), then Oligodendrocyte (7.7\%),
+where the uncertainty is between pieces of the same supercluster. The share grows with $K$,
+to 10.7\% at $K = 100$ (Table~\ref{tab:gmm-sweep}), as components start to overlap. So in
+50 dimensions the soft assignments are close to hard ones, and the mismatch with the labels is
+mostly about which component a nucleus is in, not about spread-out responsibilities.
 
 \textbf{GMM compared with K-means:} K-means gives every nucleus exactly one cluster and
 treats every cluster as a ball of the same size. The GMM differs in two ways that matter
@@ -330,7 +402,10 @@ here.
 \textbf{Back to the question:} The first part of my question was whether GMM components line
 up with the superclusters. So far: partly. Agreement is well above chance (adjusted Rand
 index around $0.55$ at $K = 31$) but far from a one-to-one match, and it is best at fewer
-components than there are superclusters. Which superclusters account for the mismatch is the
-open item above.
+components than there are superclusters. The mismatch has a clear shape: the largest
+superclusters are split into several components, and the small ones are merged, several of
+them into the Splatter component. This table is from one seed, so which component holds which
+supercluster will differ between runs, but the adjusted Rand index is stable across seeds
+($\pm 0.02$).
 
 \end{document}
