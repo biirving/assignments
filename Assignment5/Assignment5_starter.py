@@ -233,6 +233,3 @@ class SimpleNeuralNetwork:
                 prev_grad = delta @ self.layers[f'layer_{i}'].T
                 # back through the ReLU that produced prev_activation: dA -> dZ
                 delta = prev_grad * (activation_from_prev > 0)
-
-    def fit(self, X_train, y_train, X_val=None, y_val=None, epochs=100, learning_rate=0.01):
-        raise NotImplementedError
