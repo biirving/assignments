@@ -9,10 +9,19 @@ import numpy as np
 import torch
 from sklearn.metrics import adjusted_rand_score, f1_score, normalized_mutual_info_score
 
-from Assignment5_starter import SimpleNeuralNetwork, Adam
+from Assignment5_starter import GaussianMixtureEM, SimpleNeuralNetwork, Adam
 
 PROCESSED_DIR = Path(__file__).parent / "data" / "processed"
 TRAIN, VAL = 0, 1
+
+# hidden layer sizes of each network variant (Part 4)
+VARIANTS = {
+    'base': [100, 100, 50],
+    'one_hidden': [100],
+    # same hidden layers as base, but the input is the 50 PCs plus the GMM responsibilities
+    'gmm_features': [100, 100, 50],
+}
+GMM_FILE = "gmm_k31_seed0.npz"
 
 
 
@@ -20,6 +29,16 @@ def load_split(data, split_code):
     """PCA features and supercluster labels of one split."""
     rows = data["split"] == split_code
     return data["features"][rows], data["supercluster_term"][rows]
+
+def gmm_responsibilities(X):
+    """Responsibilities of the GMM saved by run_gmm.py (fit on the training split, without labels)."""
+    saved = np.load(PROCESSED_DIR / GMM_FILE)
+    gmm = GaussianMixtureEM(len(saved["weights"]))
+    gmm.weights = gmm._to_tensor(saved["weights"])
+    gmm.means = gmm._to_tensor(saved["means"])
+    gmm.cov = gmm._to_tensor(saved["cov"])
+    return gmm.predict_proba(X)
+
 
 class dataLoader:
     def __init__(self, X, y, batch_size, n_classes, shuffle=True, random_state=None):
@@ -78,14 +97,20 @@ def plot_training(times, loss_array, history, train_size, path):
 def main():
     n_components = int(sys.argv[1]) if len(sys.argv) > 1 else 31
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+    variant = sys.argv[3] if len(sys.argv) > 3 else 'base'
+    # the base network keeps its original file names; variants get their name in the file name
+    tag = '' if variant == 'base' else f'_{variant}'
 
     data = np.load(PROCESSED_DIR / "features.npz")
     X_train, y_train = load_split(data, TRAIN)
     X_val, y_val = load_split(data, VAL)
     label_names = data["supercluster_term_names"]
-    print(f"train {X_train.shape}, val {X_val.shape}, K = {n_components}, seed = {seed}", flush=True)
+    if variant == 'gmm_features':
+        X_train = np.hstack([X_train, gmm_responsibilities(X_train).astype(np.float32)])
+        X_val = np.hstack([X_val, gmm_responsibilities(X_val).astype(np.float32)])
+    print(f"train {X_train.shape}, val {X_val.shape}, K = {n_components}, seed = {seed}, variant = {variant}", flush=True)
 
-    layers = [50, 100, 100, 50, n_components]
+    layers = [X_train.shape[1]] + VARIANTS[variant] + [n_components]
     model = SimpleNeuralNetwork(layers, random_state=seed)
     optimizer = Adam(model)
     # the whole split lives on the model's device, so batches are just slices of it
@@ -154,9 +179,9 @@ def main():
             break
 
     model.layers = best_layers
-    np.savez(PROCESSED_DIR / f"nn_seed{seed}.npz", **{k: v.cpu().numpy() for k, v in best_layers.items()})
-    np.savez(PROCESSED_DIR / f"nn_history_seed{seed}.npz", best_epoch=best_epoch, **history)
-    plot_training(times, loss_array, history, len(X_train), Path(__file__).parent / f"fig_nn_training_seed{seed}.png")
+    np.savez(PROCESSED_DIR / f"nn{tag}_seed{seed}.npz", **{k: v.cpu().numpy() for k, v in best_layers.items()})
+    np.savez(PROCESSED_DIR / f"nn_history{tag}_seed{seed}.npz", best_epoch=best_epoch, **history)
+    plot_training(times, loss_array, history, len(X_train), Path(__file__).parent / f"fig_nn_training{tag}_seed{seed}.png")
     print(f"best validation macro-F1 {best_macro_f1:.4f} at epoch {best_epoch}, weights saved")
 
 

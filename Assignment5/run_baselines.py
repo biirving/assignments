@@ -29,19 +29,24 @@ def load_split(data, split_code):
     return data["features"][rows], data["supercluster_term"][rows]
 
 
-def network_predictions(X, seed, batch_size=65536):
-    """Predicted classes from the network weights that run_nn.py saved for this seed."""
+def network_probabilities(X, seed, batch_size=65536):
+    """Class probabilities from the network weights that run_nn.py saved for this seed."""
     saved = np.load(PROCESSED_DIR / f"nn_seed{seed}.npz")
     keys = sorted(saved.files, key=lambda k: int(k.split("_")[1]))
     layer_sizes = [saved[keys[0]].shape[0]] + [saved[k].shape[1] for k in keys]
     model = SimpleNeuralNetwork(layer_sizes)
     for k in keys:
         model.layers[k] = model._to_tensor(saved[k])
-    predictions = [
-        model.forward(X[start:start + batch_size]).argmax(dim=1).cpu().numpy()
+    probabilities = [
+        model.forward(X[start:start + batch_size]).cpu().numpy()
         for start in range(0, len(X), batch_size)
     ]
-    return np.concatenate(predictions)
+    return np.concatenate(probabilities)
+
+
+def network_predictions(X, seed):
+    """Predicted classes from the network weights that run_nn.py saved for this seed."""
+    return network_probabilities(X, seed).argmax(axis=1)
 
 
 def report(name, y_true, y_pred, n_classes):
