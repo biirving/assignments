@@ -408,4 +408,165 @@ them into the Splatter component. This table is from one seed, so which componen
 supercluster will differ between runs, but the adjusted Rand index is stable across seeds
 ($\pm 0.02$).
 
+% =====================================================================
+\section*{Part 3: Neural Network from Scratch}
+% =====================================================================
+
+\subsection*{3.1 Architecture and forward pass}
+
+The network is the \texttt{SimpleNeuralNetwork} class in \texttt{Assignment5\_starter.py}.
+As in Part 2, PyTorch is used only as a GPU array library. Autograd is off, and the forward
+pass, the backward pass and Adam are written by hand.
+
+\textbf{Architecture:} 50 PCA features in, three hidden layers of 100, 100 and 50 units, 31
+superclusters out. A batch is a matrix $X$ of shape $(M, 50)$, one nucleus per row. With
+$A^{(0)} = X$,
+\[
+  Z^{(l)} = A^{(l-1)} W^{(l)}, \quad
+  A^{(l)} = \operatorname{ReLU}(Z^{(l)}) \;\; (l = 1, 2, 3), \quad
+  \hat{Y} = \operatorname{softmax}(Z^{(4)}) .
+\]
+$W^{(l)}$ has shape (units in, units out): $50 \times 100$, $100 \times 100$, $100 \times 50$
+and $50 \times 31$, 21{,}550 weights in total. There are no bias terms.
+
+\textbf{Activations:} ReLU on the hidden layers is what makes the network nonlinear. Without
+it the four matrices multiply into one $50 \times 31$ matrix, which is the logistic
+regression baseline. The softmax turns the 31 outputs into probabilities that sum to 1, one
+per supercluster. I subtract the row maximum before exponentiating so it cannot overflow.
+
+\textbf{Loss:} Cross-entropy against the one-hot label $y$, averaged over the $M$ nuclei
+of the batch:
+\[
+  L = -\frac{1}{M} \sum_{m} \sum_{c} y_{mc} \log \hat{y}_{mc} .
+\]
+
+\subsection*{3.2 Backpropagation}
+
+Backpropagation is the chain rule organized as dynamic programming. Each layer needs
+$\delta^{(l)} = \partial L / \partial z^{(l)}$, and $\delta^{(l-1)}$ can be computed from
+$\delta^{(l)}$, so I keep one running $\delta$ and walk backward through the layers. The
+derivation below is for one nucleus. The batch only adds a sum and the $1/M$.
+
+\textbf{Past the softmax:} Let $z = z^{(4)}$ and $S = \sum_h e^{z_h}$, so
+$\hat{y}_i = e^{z_i} / S$. The loss depends on $z_j$ through every $\hat{y}_i$, because every
+output shares the denominator:
+\[
+  \frac{\partial L}{\partial z_j}
+  = \sum_i \frac{\partial L}{\partial \hat{y}_i} \frac{\partial \hat{y}_i}{\partial z_j},
+  \qquad \frac{\partial L}{\partial \hat{y}_i} = -\frac{y_i}{\hat{y}_i} .
+\]
+The quotient rule gives two cases for the softmax:
+\[
+  i = j: \;\; \frac{e^{z_i} S - e^{z_i} e^{z_i}}{S^2} = \hat{y}_i (1 - \hat{y}_i),
+  \qquad
+  i \neq j: \;\; \frac{0 \cdot S - e^{z_i} e^{z_j}}{S^2} = -\hat{y}_i \hat{y}_j ,
+\]
+or $\partial \hat{y}_i / \partial z_j = \hat{y}_i (\delta_{ij} - \hat{y}_j)$ in one
+expression, with $\delta_{ij}$ equal to 1 when $i = j$ and 0 otherwise. The $\hat{y}_i$
+cancels:
+\[
+  \frac{\partial L}{\partial z_j}
+  = \sum_i -\frac{y_i}{\hat{y}_i} \, \hat{y}_i (\delta_{ij} - \hat{y}_j)
+  = -y_j + \hat{y}_j \sum_i y_i
+  = \hat{y}_j - y_j ,
+\]
+since the one-hot label sums to 1. So $\delta^{(4)} = \hat{y} - y$. This is why the forward
+pass only has to cache the softmax output.
+
+\textbf{Output-layer weight:} $z^{(4)}_j = \sum_k a^{(3)}_k W^{(4)}_{kj}$, so
+$\partial z^{(4)}_j / \partial W^{(4)}_{kj} = a^{(3)}_k$ and
+\[
+  \frac{\partial L}{\partial W^{(4)}_{kj}} = a^{(3)}_k \, \delta^{(4)}_j
+  = a^{(3)}_k \, (\hat{y}_j - y_j) .
+\]
+
+\textbf{Hidden-layer weight:} Hidden unit $k$ of layer 3 feeds all 31 outputs, so its
+gradient sums over them, each weighted by the connecting weight. Then it passes back through
+the ReLU, whose derivative is 1 where the unit was active and 0 where it was not:
+\[
+  \frac{\partial L}{\partial a^{(3)}_k} = \sum_j W^{(4)}_{kj} \, \delta^{(4)}_j,
+  \qquad
+  \delta^{(3)}_k = \mathbf{1}[z^{(3)}_k > 0] \sum_j W^{(4)}_{kj} \, \delta^{(4)}_j,
+  \qquad
+  \frac{\partial L}{\partial W^{(3)}_{ik}} = a^{(2)}_i \, \delta^{(3)}_k .
+\]
+The same two steps repeat for layers 2 and 1.
+
+\textbf{Matrix form, as implemented:} For a batch, with $\Delta$ of shape (batch, units),
+\[
+  \Delta^{(4)} = \tfrac{1}{M} (\hat{Y} - Y), \qquad
+  \frac{\partial L}{\partial W^{(l)}} = {A^{(l-1)}}^{\top} \Delta^{(l)}, \qquad
+  \Delta^{(l-1)} = \left( \Delta^{(l)} \, {W^{(l)}}^{\top} \right) \odot
+  \mathbf{1}[A^{(l-1)} > 0] .
+\]
+The two products sum over different things. $\Delta^{(l)} {W^{(l)}}^{\top}$ sums over the
+units of layer $l$ and keeps the batch dimension, because nuclei in a batch do not affect
+each other in the forward pass. ${A^{(l-1)}}^{\top} \Delta^{(l)}$ sums over the batch,
+because the weights are shared by every nucleus. The mask uses the cached activation instead
+of $Z$: after a ReLU, $A > 0$ exactly where $Z > 0$.
+
+\subsection*{3.3 Optimization and training behavior}
+
+\textbf{Optimizer:} Mini-batch gradient descent with Adam, my own implementation
+($\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$, with bias correction).
+
+\textbf{Learning rate and batch size:} Learning rate $10^{-3}$, the Adam default, and batch
+size 1024. I first used batches of 32 at the same learning rate. That was unstable: the
+training loss rose from 0.042 in epoch 2 to 0.052 in epoch 5, and validation macro-F1 was
+best after the first epoch (0.966) and fell as low as 0.928. A larger batch averages the
+gradient over more nuclei, so each step is less noisy. With 1024 the loss falls smoothly, and
+an epoch is 2{,}288 steps and about 2 seconds on the GPU. The training set is shuffled once
+with a fixed seed.
+
+\textbf{Initialization:} Hidden-layer weights are drawn from
+$\mathcal{N}(0, 2 / n_{\text{in}})$ (He), which keeps the scale of the activations roughly
+constant through ReLU layers. The output layer uses
+$\mathcal{N}(0, 2 / (n_{\text{in}} + n_{\text{out}}))$ (Xavier), since it feeds a softmax and
+not a ReLU.
+
+\textbf{Epochs and stopping:} Early stopping on validation macro-F1, the main metric from
+Part 1. Training stops when it has not improved for 5 epochs, with a limit of 50, and the
+weights of the best epoch are kept. The three seeds stopped after 15, 18 and 26 epochs, with
+the best epoch at 10, 13 and 21.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.9\textwidth]{fig_nn_training_seed0.png}
+  \caption{Training of the base network, seed 0. Left: cross-entropy loss per batch, its mean
+  over each epoch, and the validation loss. Right: validation accuracy and macro-F1.}
+  \label{fig:nn-training}
+\end{figure}
+
+\textbf{Behavior:} Figure~\ref{fig:nn-training} shows seed 0. Most of the learning happens
+in the first epoch: the per-batch loss starts near 7 and validation accuracy is already 0.985 after
+one pass. After that the training loss keeps falling (0.037 in epoch 2 to 0.022 in epoch 15)
+while the validation loss flattens near 0.037 from epoch 7 and is lowest at epoch 10. The
+gap is mild overfitting, and it is what the early stopping is for. The first training point
+is above the validation point because it averages over the epoch while the weights are still
+improving. At the best epoch, validation macro-F1 is $0.9728 \pm 0.0012$ and accuracy
+$0.9892 \pm 0.0004$ over the three seeds.
+
+\subsection*{3.4 Sanity checks}
+
+Three checks, in \texttt{sanity\_checks.py}, all on 64 real training nuclei and in 64-bit
+floats. The numbers are for seed 0. All three pass for seeds 0, 1 and 2.
+
+\textbf{Numerical gradient check:} On a small network (50, 16, 16, 31) I nudge one weight
+by $\pm 10^{-5}$, take the centered difference of the loss, and compare with the gradient
+from my backward pass. Over 150 randomly chosen weights, 50 per layer, the worst relative
+error is $1.1 \times 10^{-7}$. One thing I had to fix: my loss adds $10^{-12}$ inside the
+log, and at initialization some true-class probabilities are small enough that this changes
+the loss. The backward pass is the gradient of the loss without that guard, so the check
+uses the loss without it.
+
+\textbf{Comparison with a library:} Same weights and same batch, with the gradient computed
+by PyTorch autograd through \texttt{torch.nn.functional.cross\_entropy}. The largest absolute
+difference in any gradient entry is $4.4 \times 10^{-16}$, and the two losses agree to six
+decimals (5.514761).
+
+\textbf{Overfitting a tiny set:} The full network trained on the 64 nuclei (17 classes) with
+full-batch Adam for 2{,}000 steps. The loss goes from 6.64 to $1.5 \times 10^{-5}$ and
+training accuracy reaches 1.000. So the forward pass, backward pass and optimizer together
+can drive the loss to zero when there is nothing to generalize.
+
 \end{document}
