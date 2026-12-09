@@ -166,8 +166,8 @@ GMM. Test data and test labels influence nothing.
 
 \subsection*{2.1 EM implementation}
 
-I implemented a Gaussian mixture model with EM. The code is the \texttt{GaussianMixtureEM}
-class in \texttt{Assignment5\_starter.py}. No library GMM is called. PyTorch is used
+I implemented a Gaussian mixture model with EM. The code is the class
+\texttt{GaussianMixtureEM} in \texttt{Assignment5\_starter.py}, and no library GMM is called. PyTorch is used
 only as a GPU array library, because one E-step over 2.34M training nuclei is a few large matrix products.
 
 \textbf{Model:} $K$ components, each with a mixing weight $\pi_k$, a mean $\mu_k \in
@@ -216,7 +216,7 @@ divide by zero.
 \subsection*{2.2 Model selection and diagnostics}
 
 I fit the GMM for $K \in \{5, 10, 20, 31, 50, 75, 100\}$, with three random initializations
-each (21 fits, \texttt{run\_gmm\_sweep.py}). I use three diagnostics: the mean log-likelihood
+each, 21 fits in total (\texttt{run\_gmm\_sweep.py}). I use three diagnostics: the mean log-likelihood
 per nucleus on the validation set, BIC on the training set ($-2\,n\,\bar{\ell} + p \log n$
 with $p = 2Kd + (K - 1)$ free parameters), and the spread between the three seeds. The
 adjusted Rand index against the superclusters is computed after fitting and is not used to
