@@ -1,4 +1,4 @@
-\documentclass[11pt]{article}
+\documentclass[10pt]{article}
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
@@ -12,7 +12,7 @@
 \newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
 
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{0.6em}
+\setlength{\parskip}{0.45em}
 \setlist{itemsep=0.2em, topsep=0.3em}
 
 \title{CSE 242 Assignment 5: Latent Structure and Cell Types in the Human Brain Cell Atlas}
@@ -79,28 +79,10 @@ mitochondrial, fraction unspliced.
 are a different thing. Some are genes that are truly off in that cell. Many are dropout,
 where the RNA was there but was not captured. The two cannot be told apart per entry.
 
-\textbf{Class imbalance:} Strong. The largest class is 100 times the smallest.
-
-\begin{center}
-\begin{tabular}{lrr}
-\toprule
-Supercluster & Nuclei & Share \\
-\midrule
-Oligodendrocyte & 490{,}246 & 14.6\% \\
-Upper-layer intratelencephalic & 455{,}006 & 13.5\% \\
-Splatter & 291{,}833 & 8.7\% \\
-Deep-layer intratelencephalic & 228{,}467 & 6.8\% \\
-CGE interneuron & 227{,}671 & 6.8\% \\
-\dots & & \\
-Choroid plexus & 7{,}689 & 0.23\% \\
-Ependymal & 5{,}882 & 0.17\% \\
-Committed oligodendrocyte precursor & 4{,}720 & 0.14\% \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-The top 6 classes are 57\% of the data and the bottom 11 are each under 1\%. So accuracy alone
-would hide what happens on rare types.
+\textbf{Class imbalance:} Strong. The largest class is 100 times the smallest: Oligodendrocyte
+has 490{,}246 nuclei (14.6\%) and Committed oligodendrocyte precursor 4{,}720 (0.14\%). The top
+6 classes are 57\% of the data and the bottom 11 are each under 1\%. So accuracy alone would
+hide what happens on rare types.
 
 \textbf{Concerns for interpretation:}
 \begin{itemize}
@@ -167,8 +149,8 @@ GMM. Test data and test labels influence nothing.
   \item Baselines: majority class and multinomial logistic regression on the same 50 features.
         If logistic regression is already near perfect, the network has nothing to add and I
         should say so.
-  \item From-scratch network with one hidden layer.
-  \item Network variants: hidden width, class-weighted loss for the rare types, and GMM
+  \item From-scratch network.
+  \item Network variants: depth, class-weighted loss for the rare types, and GMM
         responsibilities added as input features.
   \item Link to Part 2: network error rate by GMM component and by entropy of the GMM
         responsibilities. Compared against the network's own confidence, to see if the GMM
@@ -185,8 +167,8 @@ GMM. Test data and test labels influence nothing.
 \subsection*{2.1 EM implementation}
 
 I implemented a Gaussian mixture model with EM. The code is the \texttt{GaussianMixtureEM}
-class in \texttt{Assignment5\_starter.py}. No library GMM is called. PyTorch is used only as a GPU array
-library, because one E-step over 2.34M training nuclei is a few large matrix products.
+class in \texttt{Assignment5\_starter.py}. No library GMM is called. PyTorch is used
+only as a GPU array library, because one E-step over 2.34M training nuclei is a few large matrix products.
 
 \textbf{Model:} $K$ components, each with a mixing weight $\pi_k$, a mean $\mu_k \in
 \mathbb{R}^{50}$ and a diagonal covariance $\operatorname{diag}(\sigma_k^2)$, $\sigma_k^2 \in
@@ -224,41 +206,24 @@ computed in log space. The same pass gives the mean log-likelihood per nucleus,
 \textbf{Stopping:} EM stops when the mean log-likelihood improves by less than $10^{-5}$
 between iterations, or after 300 iterations.
 
-\textbf{Numerical safeguards:}
-\begin{itemize}
-  \item Log-sum-exp in the E-step. In 50 dimensions the densities underflow to zero if
-        computed directly.
-  \item 64-bit floats. The squared distance is computed in expanded form
-        ($x^2 - 2x\mu + \mu^2$), which subtracts large numbers that nearly cancel.
-  \item A floor of $10^{-6}$ added to every variance, so a component cannot collapse onto a
-        single point.
-  \item $10^{-10}$ added to $n_k$, so an empty component does not divide by zero.
-\end{itemize}
+\textbf{Numerical safeguards:} The E-step uses log-sum-exp, because in 50 dimensions the
+densities underflow to zero if computed directly. Everything is in 64-bit floats, because the
+squared distance is computed in expanded form ($x^2 - 2x\mu + \mu^2$), which subtracts large
+numbers that nearly cancel. A floor of $10^{-6}$ is added to every variance so a component
+cannot collapse onto a single point, and $10^{-10}$ to $n_k$ so an empty component does not
+divide by zero.
 
 \subsection*{2.2 Model selection and diagnostics}
 
 I fit the GMM for $K \in \{5, 10, 20, 31, 50, 75, 100\}$, with three random initializations
-each (21 fits, \texttt{run\_gmm\_sweep.py}). Three diagnostics, shown in
-Figure~\ref{fig:gmm-sweep}:
-\begin{itemize}
-  \item held-out log-likelihood: mean log-likelihood per nucleus on the validation set;
-  \item BIC on the training set, $-2\,n\,\bar{\ell} + p \log n$, with
-        $p = 2Kd + (K - 1)$ free parameters;
-  \item stability across initialization: the spread between the three seeds.
-\end{itemize}
-The figure also shows the adjusted Rand index against the superclusters. That is computed
-after fitting and is not used to choose $K$.
+each (21 fits, \texttt{run\_gmm\_sweep.py}). I use three diagnostics: the mean log-likelihood
+per nucleus on the validation set, BIC on the training set ($-2\,n\,\bar{\ell} + p \log n$
+with $p = 2Kd + (K - 1)$ free parameters), and the spread between the three seeds. The
+adjusted Rand index against the superclusters is computed after fitting and is not used to
+choose $K$.
 
-\begin{figure}[h]
-  \centering
-  \includegraphics[width=\textwidth]{fig_gmm_sweep.png}
-  \caption{GMM sweep over the number of components, three seeds each. Left: validation mean
-  log-likelihood. Middle: BIC on the training set. Right: adjusted Rand index against the
-  atlas superclusters on the validation set, computed after fitting.}
-  \label{fig:gmm-sweep}
-\end{figure}
-
-Table~\ref{tab:gmm-sweep} has the numbers. All 21 fits converged before the iteration limit.
+Table~\ref{tab:gmm-sweep} has the numbers, and Figure~\ref{fig:gmm-sweep} in the appendix
+plots them. All 21 fits converged before the iteration limit.
 
 \begin{table}[h]
 \centering
@@ -317,15 +282,13 @@ to $0.26$ at $K = 100$. So the components that fit the density best
 are not the ones that match the labels best. Adding components keeps improving the
 likelihood while agreement with the superclusters gets worse.
 
-A plausible reading: past about 20 components, EM spends the new components on splitting
-large superclusters into several pieces instead of separating the remaining small ones. The
-adjusted Rand index penalizes splits, so it drops. That the peak is below 31 also suggests
-that some superclusters are not separable as one diagonal Gaussian each. The per-supercluster
-breakdown below agrees with this.
+The per-supercluster breakdown below shows why: past about 20 components, EM spends new
+components on splitting large superclusters instead of separating the remaining small ones,
+and the adjusted Rand index penalizes splits.
 
 \textbf{Which superclusters get their own component:} For the $K = 31$ fit with seed 0, I
 assign each validation nucleus to its highest-responsibility component and cross-tabulate with
-the superclusters. Table~\ref{tab:gmm-components} shows examples. ``Share'' is the fraction of
+the superclusters. Table~\ref{tab:gmm-components} in the appendix shows examples. ``Share'' is the fraction of
 the supercluster that lands in its top component. ``Purity'' is the fraction of that component
 that is this supercluster. Three patterns:
 \begin{itemize}
@@ -344,30 +307,6 @@ that is this supercluster. Three patterns:
         the Oligodendrocyte precursor and Oligodendrocyte components.
 \end{itemize}
 
-\begin{table}[h]
-\centering
-\begin{tabular}{lrrrr}
-\toprule
-Supercluster & Val.\ nuclei & Top component & Share & Purity \\
-\midrule
-Midbrain-derived inhibitory & 18{,}275 & 5 & 0.97 & 1.00 \\
-Microglia & 13{,}511 & 30 & 0.93 & 1.00 \\
-\midrule
-Oligodendrocyte & 72{,}239 & 25 & 0.34 & 1.00 \\
-Upper-layer intratelencephalic & 72{,}409 & 22 & 0.39 & 0.99 \\
-\midrule
-Splatter & 56{,}891 & 17 & 0.90 & 0.73 \\
-Cerebellar inhibitory & 4{,}376 & 17 & 0.91 & 0.06 \\
-Eccentric medium spiny neuron & 7{,}971 & 17 & 0.73 & 0.08 \\
-Mammillary body & 649 & 17 & 0.97 & 0.01 \\
-Vascular & 1{,}642 & 21 & 0.90 & 0.38 \\
-Fibroblast & 1{,}543 & 21 & 0.95 & 0.37 \\
-\bottomrule
-\end{tabular}
-\caption{Examples from the cross-tabulation of superclusters and GMM components ($K = 31$,
-seed 0, validation set). Top: recovered cleanly. Middle: split. Bottom: merged.}
-\label{tab:gmm-components}
-\end{table}
 
 \textbf{Splatter:} I expected Splatter to be scattered over many components. It is not: 90\%
 of it is in component 17. What happens instead is that component 17 is a catch-all. Splatter
@@ -384,19 +323,16 @@ to 10.7\% at $K = 100$ (Table~\ref{tab:gmm-sweep}), as components start to overl
 mostly about which component a nucleus is in, not about spread-out responsibilities.
 
 \textbf{GMM compared with K-means:} K-means gives every nucleus exactly one cluster and
-treats every cluster as a ball of the same size. The GMM differs in two ways that matter
-here.
+treats every cluster as a ball of the same size. The GMM differs in two ways that matter here.
 \begin{itemize}
-  \item Soft assignment. Each nucleus gets a responsibility for every component. A nucleus
-        halfway between two cell types gets, say, $0.5$ and $0.5$, where K-means would put
-        it in one of them with nothing to mark it as a borderline case. That uncertainty is
-        what Part 4 uses: I check whether the nuclei the network gets wrong are the ones
-        with spread-out responsibilities.
+  \item Soft assignment. Each nucleus gets a responsibility for every component, so a nucleus
+        between two cell types is marked as a borderline case. K-means would put it in one of
+        them. Part 4 uses this: I check whether the nuclei the network gets wrong are the
+        ones with spread-out responsibilities.
   \item Per-component weight and variance. The superclusters differ in size by a factor of
         100, and a tight glial population and a diffuse neuronal one do not have the same
-        spread. The GMM fits a mixing weight and 50 variances per component. K-means
-        corresponds to the special case of equal weights and one shared spherical variance,
-        with responsibilities forced to 0 or 1.
+        spread. K-means is the special case of equal weights, one shared spherical variance
+        and responsibilities forced to 0 or 1.
 \end{itemize}
 
 \textbf{Back to the question:} The first part of my question was whether GMM components line
@@ -531,7 +467,7 @@ the best epoch at 10, 13 and 21.
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=0.9\textwidth]{fig_nn_training_seed0.png}
+  \includegraphics[width=0.78\textwidth]{fig_nn_training_seed0.png}
   \caption{Training of the base network, seed 0. Left: cross-entropy loss per batch, its mean
   over each epoch, and the validation loss. Right: validation accuracy and macro-F1.}
   \label{fig:nn-training}
@@ -568,5 +504,192 @@ decimals (5.514761).
 full-batch Adam for 2{,}000 steps. The loss goes from 6.64 to $1.5 \times 10^{-5}$ and
 training accuracy reaches 1.000. So the forward pass, backward pass and optimizer together
 can drive the loss to zero when there is nothing to generalize.
+
+% =====================================================================
+\section*{Part 4: Project Experiments}
+% =====================================================================
+
+\subsection*{4.1 Results}
+
+Everything here is on the validation set (\texttt{run\_baselines.py}, \texttt{run\_nn.py}).
+The baselines are the majority class and multinomial logistic regression (scikit-learn) on
+the same 50 features. The base network is the one from Part 3. The three variants each change
+one thing: depth (one hidden layer of 100 units instead of three), the feature set (the 31
+responsibilities of the $K = 31$ GMM appended to the 50 PCA features), and class weighting
+(the loss of each nucleus is weighted by $n / (31 \, n_c)$, with $n_c$ the training size of
+its class). Every network is trained as in Part 3, with three seeds.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Model & Macro-F1 & Accuracy \\
+\midrule
+Majority class & 0.0078 & 0.1375 \\
+Logistic regression & 0.9514 & 0.9780 \\
+\midrule
+Base network (50--100--100--50--31) & $0.9728 \pm 0.0012$ & $0.9892 \pm 0.0004$ \\
+One hidden layer (50--100--31) & $0.9719 \pm 0.0001$ & $0.9888 \pm 0.0002$ \\
+With GMM responsibilities (81--100--100--50--31) & $0.9732 \pm 0.0011$ & $0.9893 \pm 0.0004$ \\
+Class-weighted loss & $0.9461 \pm 0.0044$ & $0.9768 \pm 0.0043$ \\
+\bottomrule
+\end{tabular}
+\caption{Validation results. Networks: mean $\pm$ standard deviation over three seeds, at the
+best epoch of each run. The baselines are deterministic.}
+\label{tab:results}
+\end{table}
+
+\textbf{Network against the baseline:} The network beats logistic regression by 2.1 points of
+macro-F1, about 18 times the spread between seeds. But logistic regression is already at
+0.95, so the superclusters are close to linearly separable in the 50 PCA features and the
+network only has the hard classes left to gain on. The largest gain is Miscellaneous, where
+recall goes from 0.68 to 0.96.
+
+\textbf{Depth:} One hidden layer does as well as three. The difference (0.0009) is inside the
+seed spread of the base network. So what the network adds over logistic regression is one
+nonlinear layer, and more depth buys nothing here.
+
+\textbf{GMM responsibilities as features:} No measurable change. The responsibilities are a
+function of the same 50 features, so they hold no new information, only a different encoding
+of it, and the network does not need that encoding.
+
+\textbf{Class weighting:} Worse on the main metric. It does what it is meant to: macro-averaged
+recall rises from 0.971 to 0.981, and recall on the weakest class, Committed oligodendrocyte
+precursor, rises from 0.54 to 0.87. But precision on that class falls from 0.80 to 0.11. The
+weights differ by a factor of 100 between the largest and smallest class, and the network
+ends up over-predicting the rare types.
+
+\todo{test-set numbers for the majority class, logistic regression and the base network. The
+test set has not been used yet.}
+
+\subsection*{4.2 Error and subgroup analysis}
+
+This section uses the base network with seed 0 (\texttt{error\_analysis.py}). It makes
+5{,}839 errors on 525{,}387 validation nuclei (1.11\%).
+
+\textbf{By class:} The errors sit in a few superclusters. The lowest recalls are Committed
+oligodendrocyte precursor (0.52, on 517 nuclei), Amygdala excitatory (0.90), Eccentric medium
+spiny neuron (0.91) and Mammillary body (0.93). Splatter, the class I expected to be hard, has
+recall 0.98. It shows up differently: as the class other neurons are mistaken for. The
+most common confusion is Amygdala excitatory predicted as Splatter (642 errors, 11\% of all
+errors), then Eccentric medium spiny neuron predicted as Medium spiny neuron (422) and
+Amygdala excitatory predicted as Upper-layer intratelencephalic (411). Splatter is on one
+side of five of the ten most common confusions, which together are 25\% of the errors.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.88\textwidth]{fig_error_analysis_seed0.png}
+  \caption{Network errors against the GMM ($K = 31$, validation set). Left: one point per GMM
+  component, purity against the network's error rate among the nuclei assigned to it. Point
+  size is the number of nuclei. Right: network error rate by the maximum GMM responsibility
+  of the nucleus.}
+  \label{fig:error-analysis}
+\end{figure}
+
+\textbf{By GMM component:} This is the link to Part 2. I assign each validation nucleus to
+its highest-responsibility component and compute the network's error rate per component
+(Figure~\ref{fig:error-analysis}, left). The error rate follows the purity of the component,
+the share of its nuclei that belong to its main supercluster. The Spearman correlation over
+the 31 components is $-0.88$. The 15 components with purity of at least 0.98 hold 40\% of the
+nuclei and 5\% of the errors. Three mixed components hold 20\% of the nuclei and 71\% of the
+errors: component 17, the Splatter catch-all from Part 2 (error rate 3.8\%), component 1,
+which is half Amygdala excitatory (4.4\%), and component 6 (3.8\%, purity 0.25). So the
+network fails where the GMM puts several superclusters into one Gaussian.
+
+\textbf{By GMM confidence:} My question was about nuclei the GMM is unsure about, and here
+the answer is mostly no (Figure~\ref{fig:error-analysis}, right). Nuclei with a maximum
+responsibility below 0.99 do have about twice the error rate (2.0\% against 1.04\%). But they
+are only 7\% of the data, and 87\% of the network's errors are on nuclei the GMM assigns with
+a responsibility of at least 0.99. The GMM is confident about those nuclei. It is just
+confident about a component that mixes cell types.
+
+\textbf{Does the GMM know something the network does not?} I predict whether the network is
+wrong on a nucleus, with a logistic regression fit on half of the validation set and scored
+on the other half. The network's own uncertainty ($1 - $ its largest probability) gives an
+AUROC of 0.980. The entropy of the GMM responsibilities gives 0.710 and the component
+identity 0.812. All three together give 0.980. So the GMM carries real information about
+where the errors are, but none that the network's own confidence does not already have.
+
+\textbf{By donor and region:} Accuracy is between 0.973 and 0.995 for the four donors. The
+lowest is the small donor, with 7{,}147 validation nuclei. By region it runs from 0.971 in
+the cerebral nuclei to 0.999 in the cerebellum. The cerebral nuclei are where the amygdala
+and the medium spiny neurons are, which matches the confusions above. Two cautions: the
+validation set has no spinal cord nuclei, so that region is not evaluated, and I do not
+report macro-F1 per group, because a class with a handful of nuclei in one group distorts it.
+
+\subsection*{4.3 Interpretation}
+
+\textbf{Directly supported:}
+\begin{itemize}
+  \item GMM components line up with the superclusters only partly (Part 2): large
+        superclusters are split and small ones are merged.
+  \item The network's errors are concentrated in the merged components. Component purity
+        predicts the network's error rate ($\rho = -0.88$), and three components hold 71\% of
+        the errors.
+  \item The errors are not concentrated in nuclei with spread-out responsibilities. Those
+        are too few, and most errors are on nuclei the GMM assigns confidently.
+  \item A supervised network separates these 31 labels far better than the unsupervised
+        mixture matches them (accuracy 0.989 against an adjusted Rand index of 0.55), and no
+        variant I tried improves on the base network.
+\end{itemize}
+
+\textbf{Plausible, not shown:} The two models struggle in the same places because those
+superclusters overlap in the 50 PCA features. A region where a diagonal Gaussian cannot
+separate two cell types is also a region where the decision boundary is hard to place. The
+confusions are between related types (two kinds of medium spiny neuron, a committed
+precursor and the cell it becomes), which fits. It is also plausible that part of the 1.1\%
+is not model error at all. The labels come from a clustering of this same data, so nuclei
+near a boundary between two superclusters may have a somewhat arbitrary label.
+
+\textbf{Unresolved:}
+\begin{itemize}
+  \item Why the network does better. I planned a linear probe on the hidden layers and did
+        not run it. The one-hidden-layer result suggests there is not much depth to probe.
+  \item Whether the hard nuclei are biologically intermediate or just noisy. Nothing here
+        separates the two.
+  \item How stable the component-level picture is. The error analysis uses one network seed
+        and one GMM seed. The aggregate numbers are stable across seeds, but which component
+        holds which supercluster is not.
+  \item Whether any of this holds for a new donor. All splits share the same four donors.
+\end{itemize}
+
+\clearpage
+\appendix
+\section*{Appendix}
+
+\begin{figure}[h!]
+  \centering
+  \includegraphics[width=\textwidth]{fig_gmm_sweep.png}
+  \caption{GMM sweep over the number of components, three seeds each. Left: validation mean
+  log-likelihood. Middle: BIC on the training set. Right: adjusted Rand index against the
+  atlas superclusters on the validation set, computed after fitting.}
+  \label{fig:gmm-sweep}
+\end{figure}
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Supercluster & Val.\ nuclei & Top component & Share & Purity \\
+\midrule
+Midbrain-derived inhibitory & 18{,}275 & 5 & 0.97 & 1.00 \\
+Microglia & 13{,}511 & 30 & 0.93 & 1.00 \\
+\midrule
+Oligodendrocyte & 72{,}239 & 25 & 0.34 & 1.00 \\
+Upper-layer intratelencephalic & 72{,}409 & 22 & 0.39 & 0.99 \\
+\midrule
+Splatter & 56{,}891 & 17 & 0.90 & 0.73 \\
+Cerebellar inhibitory & 4{,}376 & 17 & 0.91 & 0.06 \\
+Eccentric medium spiny neuron & 7{,}971 & 17 & 0.73 & 0.08 \\
+Mammillary body & 649 & 17 & 0.97 & 0.01 \\
+Vascular & 1{,}642 & 21 & 0.90 & 0.38 \\
+Fibroblast & 1{,}543 & 21 & 0.95 & 0.37 \\
+\bottomrule
+\end{tabular}
+\caption{Examples from the cross-tabulation of superclusters and GMM components ($K = 31$,
+seed 0, validation set). Top: recovered cleanly. Middle: split. Bottom: merged.}
+\label{tab:gmm-components}
+\end{table}
+
 
 \end{document}
