@@ -512,7 +512,8 @@ can drive the loss to zero when there is nothing to generalize.
 
 \subsection*{4.1 Results}
 
-Everything here is on the validation set (\texttt{run\_baselines.py}, \texttt{run\_nn.py}).
+Everything here is on the validation set, except the last paragraph (\texttt{run\_baselines.py},
+\texttt{run\_nn.py}).
 The baselines are the majority class and multinomial logistic regression (scikit-learn) on
 the same 50 features. The base network is the one from Part 3. The three variants each change
 one thing: depth (one hidden layer of 100 units instead of three), the feature set (the 31
@@ -560,8 +561,12 @@ precursor, rises from 0.54 to 0.87. But precision on that class falls from 0.80 
 weights differ by a factor of 100 between the largest and smallest class, and the network
 ends up over-predicting the rare types.
 
-\todo{test-set numbers for the majority class, logistic regression and the base network. The
-test set has not been used yet.}
+\textbf{Test set:} Used once, after everything above was fixed (\texttt{run\_test.py}), on
+501{,}689 nuclei from samples no model saw. Majority class: macro-F1 0.0074, accuracy 0.1294.
+Logistic regression: 0.9416 and 0.9763. Base network: $0.9685 \pm 0.0012$ and
+$0.9880 \pm 0.0007$ over the three seeds. Every model is a little lower than on validation
+(the network by 0.004 macro-F1), and the order and the gap between network and logistic
+regression (2.7 points) hold.
 
 \subsection*{4.2 Error and subgroup analysis}
 
