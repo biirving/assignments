@@ -623,6 +623,26 @@ and the medium spiny neurons are, which matches the confusions above. Two cautio
 validation set has no spinal cord nuclei, so that region is not evaluated, and I do not
 report macro-F1 per group, because a class with a handful of nuclei in one group distorts it.
 
+\textbf{Held-out donor:} All of the above mixes the four donors across the splits. As a harder
+check I retrain the base network four times, each time without one donor, and score it on that
+donor's validation nuclei (\texttt{run\_donor\_holdout.py}, three seeds,
+Table~\ref{tab:donor-holdout} in the appendix). For the three large donors, accuracy on a donor
+the network never saw is 0.2 to 0.3 points below the network that trained on that donor
+(for example 0.9926 against 0.9945). For the small donor the drop is 1.4 points (0.961 against
+0.975). So the network transfers to an unseen person with a small, consistent loss. One
+caveat: the PCA was fit once on all four donors, so the held-out donor still shaped the
+features, though never the labels.
+
+\textbf{Linear probe:} To see what the hidden layers do, I freeze the base network and fit a
+linear classifier on the input and on each hidden layer, for the supercluster and for four
+things the network was never told (\texttt{run\_probe.py}, Table~\ref{tab:probe} in the
+appendix). The supercluster gets easier to read off linearly with depth: macro-F1 0.951 on the
+input, which is the logistic regression baseline, then 0.966, 0.971 and 0.973. Everything else
+gets harder. Accuracy on the 461 finer atlas clusters falls from 0.70 to 0.63, on the GMM
+component from 0.96 to 0.92, and on the donor from 0.61 to 0.41, close to the majority rate of
+0.36. So the network pulls each supercluster together and throws away variation inside it,
+including the donor.
+
 \subsection*{4.3 Interpretation}
 
 \textbf{Directly supported:}
@@ -639,7 +659,10 @@ report macro-F1 per group, because a class with a handful of nuclei in one group
         variant I tried improves on the base network.
 \end{itemize}
 
-\textbf{Plausible, not shown:} The two models struggle in the same places because those
+\textbf{Plausible, not shown:} The probe suggests why the network matches the labels better
+than the GMM. The GMM models the density, so it spends components on variation inside a
+supercluster (four for Oligodendrocyte). The network is trained to ignore exactly that
+variation. The two models struggle in the same places because those
 superclusters overlap in the 50 PCA features. A region where a diagonal Gaussian cannot
 separate two cell types is also a region where the decision boundary is hard to place. The
 confusions are between related types (two kinds of medium spiny neuron, a committed
@@ -649,15 +672,19 @@ near a boundary between two superclusters may have a somewhat arbitrary label.
 
 \textbf{Unresolved:}
 \begin{itemize}
-  \item Why the network does better. I planned a linear probe on the hidden layers and did
-        not run it. The one-hidden-layer result suggests there is not much depth to probe.
   \item Whether the hard nuclei are biologically intermediate or just noisy. Nothing here
         separates the two.
-  \item How stable the component-level picture is. The error analysis uses one network seed
-        and one GMM seed. The aggregate numbers are stable across seeds, but which component
-        holds which supercluster is not.
-  \item Whether any of this holds for a new donor. All splits share the same four donors.
+  \item How stable the component-level picture is. The error analysis and the probe use one
+        network seed and one GMM seed. The aggregate numbers are stable across seeds, but
+        which component holds which supercluster is not.
+  \item Whether this holds beyond these four donors. Holding one out costs little, but all
+        four are adults from one study and one protocol.
 \end{itemize}
+
+\section*{Part 5: Reflection}
+\subsection*{Conclusions}
+In all, the dataset seems
+
 
 \clearpage
 \appendix
@@ -697,5 +724,42 @@ seed 0, validation set). Top: recovered cleanly. Middle: split. Bottom: merged.}
 \label{tab:gmm-components}
 \end{table}
 
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+Probe target (classes) & Majority & Input & Hidden 1 & Hidden 2 & Hidden 3 \\
+\midrule
+Supercluster (31) & 0.138 & 0.978 & 0.986 & 0.989 & 0.989 \\
+Atlas cluster (461) & 0.037 & 0.696 & 0.696 & 0.674 & 0.628 \\
+GMM component (31) & 0.133 & 0.959 & 0.958 & 0.943 & 0.919 \\
+Brain region (10) & 0.379 & 0.660 & 0.677 & 0.672 & 0.658 \\
+Donor (4) & 0.364 & 0.611 & 0.578 & 0.510 & 0.410 \\
+\bottomrule
+\end{tabular}
+\caption{Linear probes on the base network (seed 0): validation accuracy of a softmax
+regression fit on the activations of each layer, using 500{,}000 training nuclei. ``Majority''
+is the accuracy of always predicting the largest class.}
+\label{tab:probe}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Held-out donor & Val.\ nuclei & Accuracy, donor held out & Accuracy, donor in training \\
+\midrule
+H18.30.001 & 7{,}147 & $0.9607 \pm 0.0015$ & $0.9748 \pm 0.0012$ \\
+H18.30.002 & 191{,}323 & $0.9926 \pm 0.0008$ & $0.9945 \pm 0.0004$ \\
+H19.30.001 & 161{,}772 & $0.9797 \pm 0.0005$ & $0.9826 \pm 0.0013$ \\
+H19.30.002 & 165{,}145 & $0.9884 \pm 0.0005$ & $0.9902 \pm 0.0005$ \\
+\bottomrule
+\end{tabular}
+\caption{Leave-one-donor-out. The base network is trained without one donor and scored on
+that donor's validation nuclei, against the network of Part 3 on the same nuclei. Mean $\pm$
+standard deviation over three seeds.}
+\label{tab:donor-holdout}
+\end{table}
 
 \end{document}
