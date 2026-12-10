@@ -1,0 +1,40 @@
+train (2342143, 50), val (525387, 50)
+logistic regression: 89 iterations in 63 s
+
+validation split
+majority (Oligodendrocyte) accuracy 0.1375  macro-F1 0.0078
+logistic regression    accuracy 0.9780  macro-F1 0.9514
+from-scratch network   accuracy 0.9889  macro-F1 0.9722
+
+supercluster                           val nuclei  logistic   network   (recall)
+Committed oligodendrocyte precursor           517     0.449     0.516
+Amygdala excitatory                         13356     0.848     0.896
+Eccentric medium spiny neuron                7971     0.854     0.910
+Mammillary body                               649     0.815     0.929
+Miscellaneous                                3692     0.678     0.955
+LAMP5-LHX6 and Chandelier                    6861     0.969     0.976
+Deep-layer near-projecting                   3072     0.988     0.976
+Splatter                                    56891     0.965     0.981
+Ependymal                                     664     0.983     0.982
+Hippocampal CA4                              2749     0.972     0.984
+Thalamic excitatory                          5170     0.982     0.986
+Deep-layer intratelencephalic               36804     0.966     0.987
+Medium spiny neuron                         30429     0.980     0.987
+Lower rhombic lip                            8442     0.987     0.993
+Hippocampal CA1-3                           13580     0.987     0.993
+Vascular                                     1642     0.996     0.994
+Upper-layer intratelencephalic              72409     0.982     0.995
+MGE interneuron                             34764     0.991     0.996
+Choroid plexus                                540     0.996     0.996
+Deep-layer corticothalamic and 6b           11580     0.992     0.997
+Fibroblast                                   1543     0.993     0.997
+Oligodendrocyte precursor                   17033     0.998     0.998
+Bergmann glia                                2523     0.998     0.998
+Upper rhombic lip                           17444     0.998     0.998
+Cerebellar inhibitory                        4376     0.988     0.998
+Midbrain-derived inhibitory                 18275     0.998     0.998
+CGE interneuron                             36024     0.994     0.999
+Astrocyte                                   21678     0.998     0.999
+Hippocampal dentate gyrus                    8959     0.999     0.999
+Microglia                                   13511     0.999     0.999
+Oligodendrocyte                             72239     0.999     1.000

@@ -1,0 +1,17 @@
+train (2342143, 81), val (525387, 81), K = 31, seed = 0, variant = gmm_features
+epoch 1: train loss 0.0940, val loss 0.0489, val accuracy 0.9854, val macro-F1 0.9646
+epoch 2: train loss 0.0365, val loss 0.0439, val accuracy 0.9866, val macro-F1 0.9674
+epoch 3: train loss 0.0321, val loss 0.0413, val accuracy 0.9874, val macro-F1 0.9700
+epoch 4: train loss 0.0296, val loss 0.0393, val accuracy 0.9880, val macro-F1 0.9708
+epoch 5: train loss 0.0279, val loss 0.0382, val accuracy 0.9884, val macro-F1 0.9716
+epoch 6: train loss 0.0265, val loss 0.0379, val accuracy 0.9885, val macro-F1 0.9720
+epoch 7: train loss 0.0257, val loss 0.0373, val accuracy 0.9887, val macro-F1 0.9719
+epoch 8: train loss 0.0247, val loss 0.0371, val accuracy 0.9888, val macro-F1 0.9721
+epoch 9: train loss 0.0241, val loss 0.0372, val accuracy 0.9889, val macro-F1 0.9726
+epoch 10: train loss 0.0235, val loss 0.0373, val accuracy 0.9889, val macro-F1 0.9721
+epoch 11: train loss 0.0232, val loss 0.0376, val accuracy 0.9889, val macro-F1 0.9723
+epoch 12: train loss 0.0225, val loss 0.0371, val accuracy 0.9891, val macro-F1 0.9723
+epoch 13: train loss 0.0220, val loss 0.0372, val accuracy 0.9891, val macro-F1 0.9724
+epoch 14: train loss 0.0218, val loss 0.0370, val accuracy 0.9891, val macro-F1 0.9724
+no improvement in 5 epochs, stopping
+best validation macro-F1 0.9726 at epoch 9, weights saved

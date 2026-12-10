@@ -1,0 +1,4 @@
+1. numerical gradient check: worst relative error over 150 weights = 5.56e-08
+2. torch autograd comparison: worst absolute gradient difference = 2.22e-16, loss mine 5.447252 vs torch 5.447252
+3. overfit 64 nuclei (18 classes): loss 5.1579 -> 1.51e-05 after 2000 steps, training accuracy 1.000
+all checks passed

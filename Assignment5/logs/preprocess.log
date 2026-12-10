@@ -1,0 +1,6 @@
+105 files
+nuclei per split: {np.str_('train'): np.int64(2342143), np.str_('val'): np.int64(525387), np.str_('test'): np.int64(501689)}
+pass 1 done: 2342143 training nuclei, 2000 genes selected
+pass 2 done
+PCA done: (3369219, 50), variance explained by 50 PCs: 0.277
+wrote data/processed/features.npz

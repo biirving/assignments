@@ -1,0 +1,21 @@
+train (2342143, 50), val (525387, 50), K = 31, seed = 0, variant = one_hidden
+epoch 1: train loss 0.1505, val loss 0.0595, val accuracy 0.9825, val macro-F1 0.9554
+epoch 2: train loss 0.0426, val loss 0.0482, val accuracy 0.9855, val macro-F1 0.9651
+epoch 3: train loss 0.0365, val loss 0.0445, val accuracy 0.9865, val macro-F1 0.9674
+epoch 4: train loss 0.0337, val loss 0.0424, val accuracy 0.9871, val macro-F1 0.9692
+epoch 5: train loss 0.0319, val loss 0.0410, val accuracy 0.9875, val macro-F1 0.9699
+epoch 6: train loss 0.0307, val loss 0.0403, val accuracy 0.9878, val macro-F1 0.9702
+epoch 7: train loss 0.0298, val loss 0.0397, val accuracy 0.9880, val macro-F1 0.9707
+epoch 8: train loss 0.0292, val loss 0.0392, val accuracy 0.9881, val macro-F1 0.9710
+epoch 9: train loss 0.0286, val loss 0.0391, val accuracy 0.9882, val macro-F1 0.9714
+epoch 10: train loss 0.0281, val loss 0.0388, val accuracy 0.9883, val macro-F1 0.9716
+epoch 11: train loss 0.0277, val loss 0.0385, val accuracy 0.9884, val macro-F1 0.9717
+epoch 12: train loss 0.0273, val loss 0.0385, val accuracy 0.9884, val macro-F1 0.9717
+epoch 13: train loss 0.0271, val loss 0.0384, val accuracy 0.9885, val macro-F1 0.9719
+epoch 14: train loss 0.0268, val loss 0.0383, val accuracy 0.9886, val macro-F1 0.9719
+epoch 15: train loss 0.0267, val loss 0.0383, val accuracy 0.9886, val macro-F1 0.9718
+epoch 16: train loss 0.0264, val loss 0.0382, val accuracy 0.9885, val macro-F1 0.9718
+epoch 17: train loss 0.0262, val loss 0.0382, val accuracy 0.9885, val macro-F1 0.9716
+epoch 18: train loss 0.0260, val loss 0.0382, val accuracy 0.9886, val macro-F1 0.9717
+no improvement in 5 epochs, stopping
+best validation macro-F1 0.9719 at epoch 13, weights saved

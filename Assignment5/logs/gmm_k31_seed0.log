@@ -1,0 +1,41 @@
+train (2342143, 50), val (525387, 50), K = 31, seed = 0
+44 iterations in 5 s, converged = True
+log-likelihood never decreased: True
+train mean log-likelihood: first -112.473, last -68.242
+validation mean log-likelihood: -67.929
+component weights: min 0.0029, max 0.1014
+validation nuclei with max responsibility < 0.9: 3.5%
+vs superclusters (validation, after fitting): ARI 0.534, NMI 0.783
+
+supercluster                             nuclei  top component (share of the supercluster)
+Upper-layer intratelencephalic            72409  22: 39%, 15: 30%, 19: 20%
+Oligodendrocyte                           72239  25: 34%, 9: 27%, 7: 21%
+Splatter                                  56891  17: 90%, 6: 6%, 4: 2%
+Deep-layer intratelencephalic             36804  19: 46%, 8: 40%, 1: 7%
+CGE interneuron                           36024  18: 52%, 4: 44%, 6: 2%
+MGE interneuron                           34764  12: 56%, 29: 40%, 6: 3%
+Medium spiny neuron                       30429  10: 86%, 17: 12%, 6: 2%
+Astrocyte                                 21678  2: 58%, 23: 40%, 21: 1%
+Midbrain-derived inhibitory               18275  5: 97%, 6: 2%, 17: 1%
+Upper rhombic lip                         17444  20: 97%, 6: 3%, 21: 0%
+Oligodendrocyte precursor                 17033  14: 97%, 21: 2%, 6: 0%
+Hippocampal CA1-3                         13580  26: 96%, 1: 2%, 6: 1%
+Microglia                                 13511  30: 93%, 3: 7%, 6: 0%
+Amygdala excitatory                       13356  1: 84%, 17: 12%, 6: 3%
+Deep-layer corticothalamic and 6b         11580  26: 90%, 6: 5%, 16: 4%
+Hippocampal dentate gyrus                  8959  13: 96%, 6: 3%, 1: 1%
+Lower rhombic lip                          8442  11: 89%, 17: 6%, 6: 5%
+Eccentric medium spiny neuron              7971  17: 73%, 10: 23%, 6: 3%
+LAMP5-LHX6 and Chandelier                  6861  4: 65%, 29: 32%, 6: 3%
+Thalamic excitatory                        5170  27: 77%, 17: 15%, 6: 8%
+Cerebellar inhibitory                      4376  17: 91%, 6: 8%, 28: 0%
+Miscellaneous                              3692  1: 34%, 19: 18%, 3: 13%
+Deep-layer near-projecting                 3072  16: 98%, 26: 1%, 6: 1%
+Hippocampal CA4                            2749  1: 69%, 26: 26%, 6: 4%
+Bergmann glia                              2523  2: 98%, 28: 1%, 21: 0%
+Vascular                                   1642  21: 90%, 28: 10%, 3: 0%
+Fibroblast                                 1543  21: 95%, 28: 5%, 3: 0%
+Ependymal                                   664  28: 99%, 21: 0%, 24: 0%
+Mammillary body                             649  17: 97%, 6: 2%, 28: 0%
+Choroid plexus                              540  24: 97%, 28: 2%, 21: 0%
+Committed oligodendrocyte precursor         517  14: 38%, 25: 18%, 6: 18%

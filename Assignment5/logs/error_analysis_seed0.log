@@ -1,0 +1,78 @@
+validation nuclei 525387, network errors 5839 (1.11%)
+
+comp  nuclei  purity net error  main supercluster
+   1   22497   0.497    0.0440  Amygdala excitatory
+  17   69785   0.731    0.0379  Splatter
+   6   14228   0.249    0.0375  Splatter
+  28    1326   0.498    0.0294  Ependymal
+   3    1666   0.593    0.0210  Microglia
+  21    3931   0.376    0.0178  Vascular
+  16    3487   0.861    0.0141  Deep-layer near-projecting
+   8   15511   0.956    0.0096  Deep-layer intratelencephalic
+  19   31918   0.525    0.0089  Deep-layer intratelencephalic
+  29   16145   0.860    0.0061  MGE interneuron
+  12   20119   0.966    0.0059  MGE interneuron
+   4   21144   0.747    0.0059  CGE interneuron
+  24     528   0.994    0.0057  Choroid plexus
+  15   23489   0.931    0.0056  Upper-layer intratelencephalic
+  10   28175   0.934    0.0044  Medium spiny neuron
+  25   24861   0.996    0.0038  Oligodendrocyte
+  26   24603   0.532    0.0034  Hippocampal CA1-3
+   2   15213   0.821    0.0032  Astrocyte
+  14   16782   0.987    0.0032  Oligodendrocyte precursor
+   7   15220   0.997    0.0028  Oligodendrocyte
+   9   19851   0.998    0.0017  Oligodendrocyte
+  23    8739   0.995    0.0014  Astrocyte
+   5   17689   0.999    0.0010  Midbrain-derived inhibitory
+  30   12542   0.998    0.0009  Microglia
+  18   19083   0.982    0.0008  CGE interneuron
+  22   28818   0.991    0.0008  Upper-layer intratelencephalic
+   0   11060   0.999    0.0006  Oligodendrocyte
+  27    3974   1.000    0.0003  Thalamic excitatory
+  13    8628   1.000    0.0001  Hippocampal dentate gyrus
+  20   16857   1.000    0.0001  Upper rhombic lip
+  11    7518   1.000    0.0000  Lower rhombic lip
+Spearman correlation of component purity with network error rate: -0.878 (p = 8.9e-11)
+
+  max responsibility   nuclei   share net error share of errors
+        [0.00, 0.50)      212    0.0%    0.0189            0.1%
+        [0.50, 0.90)    18076    3.4%    0.0197            6.1%
+        [0.90, 0.99)    19596    3.7%    0.0203            6.8%
+        [0.99, 1.00)   487503   92.8%    0.0104           87.0%
+
+AUROC for predicting a network error (held-out half of validation)
+  network uncertainty (1 - max prob)   0.9796
+  GMM responsibility entropy           0.7098
+  GMM component (one-hot)              0.8122
+  network uncertainty, refit           0.9796
+  network + GMM entropy                0.9796
+  network + GMM entropy + component    0.9801
+
+donor                          nuclei  accuracy  macro-F1
+H18.30.001                       7147    0.9733    0.5512
+H18.30.002                     191323    0.9950    0.9600
+H19.30.001                     161772    0.9809    0.9676
+H19.30.002                     165145    0.9904    0.9547
+
+region                         nuclei  accuracy  macro-F1
+cerebellum                      24435    0.9992    0.9603
+cerebral cortex                199339    0.9913    0.7337
+cerebral nuclei                 85336    0.9709    0.8841
+hippocampus                     58653    0.9921    0.9669
+hypothalamus                    13591    0.9756    0.8415
+medulla                         11458    0.9938    0.9304
+midbrain                        41472    0.9923    0.8072
+pons                            35288    0.9978    0.9561
+thalamus                        55815    0.9939    0.8686
+
+top confusions (true -> predicted), 5839 errors in total
+     642 (11.0%)  Amygdala excitatory -> Splatter
+     422 ( 7.2%)  Eccentric medium spiny neuron -> Medium spiny neuron
+     411 ( 7.0%)  Amygdala excitatory -> Upper-layer intratelencephalic
+     291 ( 5.0%)  Deep-layer intratelencephalic -> Upper-layer intratelencephalic
+     264 ( 4.5%)  Eccentric medium spiny neuron -> Splatter
+     259 ( 4.4%)  Medium spiny neuron -> Splatter
+     203 ( 3.5%)  Committed oligodendrocyte precursor -> Oligodendrocyte
+     186 ( 3.2%)  Upper-layer intratelencephalic -> Deep-layer intratelencephalic
+     161 ( 2.8%)  Splatter -> Medium spiny neuron
+     149 ( 2.6%)  Splatter -> Cerebellar inhibitory

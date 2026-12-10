@@ -1,0 +1,7 @@
+train (2342143, 50), test (501689, 50)
+majority class         accuracy 0.1294  macro-F1 0.0074
+logistic regression    accuracy 0.9763  macro-F1 0.9416
+base network, seed 0   accuracy 0.9871  macro-F1 0.9668
+base network, seed 1   accuracy 0.9882  macro-F1 0.9692
+base network, seed 2   accuracy 0.9887  macro-F1 0.9696
+base network           accuracy 0.9880 +- 0.0007  macro-F1 0.9685 +- 0.0012
