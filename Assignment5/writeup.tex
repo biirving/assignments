@@ -683,7 +683,53 @@ near a boundary between two superclusters may have a somewhat arbitrary label.
 
 \section*{Part 5: Reflection}
 \subsection*{Conclusions}
-In all, the dataset seems
+In all, the dataset seems to be easily learnable. The base neural network achieves an extremely 
+high accuracy with one layer.
+Logistic regression already reaches 0.951 macro-F1 on validation and the network
+0.973 (0.969 on the test set). One hidden layer does as well as three, the GMM responsibilities
+add nothing as features, and class weighting trades precision for recall and comes out worse.
+
+The GMM does not recover the superclusters one to one. Agreement is real but partial (adjusted
+Rand index 0.55 at $K = 31$): large superclusters are split over several components and small
+ones are merged. To put it on the network's scale, I name each component after the majority
+supercluster of its training nuclei and score it as a classifier
+(\texttt{run\_gmm\_classifier.py}, three seeds). That gives accuracy $0.825 \pm 0.003$ and
+macro-F1 $0.54 \pm 0.03$ at $K = 31$, and $0.911 \pm 0.004$ and $0.75 \pm 0.04$ at $K = 100$.
+More components help, but even 100 stay far below logistic regression, and several
+superclusters are never the majority of any component.
+
+On the second half of my question, the answer is half yes. The network's errors do follow the
+GMM, but through which component a nucleus is in, not through how unsure the GMM is: three
+mixed components hold 71\% of the errors, and 87\% of the errors are on nuclei the GMM assigns
+confidently. The probe gives a likely reason the two models differ. The network keeps what
+separates superclusters and discards the variation inside them, and that variation is what
+the GMM spends its components on.
+
+\textbf{Limitations:}
+\begin{itemize}
+  \item The labels come from a clustering of this same expression data. High accuracy shows
+        the labels are learnable from 50 PCA features, not that they are biologically right,
+        and some of the remaining errors may be arbitrary labels near a boundary.
+  \item Four donors from one study. Holding out a donor costs little, but the PCA was fit on
+        all four, and I cannot say how the models do on other ages, protocols or diseased
+        tissue.
+  \item Model assumptions and scope. The GMM has a diagonal covariance on 50 PCA features, so
+        a poor match with the labels may partly be the model and not the data. The error
+        analysis and the probe use one seed.
+\end{itemize}
+
+\textbf{Next experiment:} Fit the GMM on the activations of the network's last hidden layer
+instead of the PCA features. If the probe result is right, the components there should line
+up with the superclusters much better, and the nuclei that still get mixed would be the ones
+worth looking at biologically.
+
+\subsection*{Reproducibility}
+All seeds are fixed and every number in this report is printed by one script. In order:
+\texttt{download\_data.py}, \texttt{preprocess.py}, \texttt{run\_gmm\_sweep.py},
+\texttt{run\_gmm.py}, \texttt{run\_nn.py} (once per seed and variant),
+\texttt{sanity\_checks.py}, \texttt{run\_baselines.py}, \texttt{error\_analysis.py},
+\texttt{run\_probe.py}, \texttt{run\_donor\_holdout.py}, \texttt{run\_gmm\_classifier.py} and
+\texttt{run\_test.py}. Package versions are in \texttt{requirements.txt}.
 
 
 \clearpage
